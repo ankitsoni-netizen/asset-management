@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isAssetUid, nextGeneratedUids, parseGeneratedUidNumber } from "./uid";
+import { compareAssetUids, isAssetUid, nextGeneratedUids, parseGeneratedUidNumber } from "./uid";
 import { normalizeUid } from "./utils";
 
 test("accepts printed UIDs already on the device", () => {
@@ -18,6 +18,14 @@ test("rejects empty UID values", () => {
 test("normalizes scanned UID lookup values", () => {
   assert.equal(normalizeUid(" cf-ast-000001 "), "CF-AST-000001");
   assert.equal(normalizeUid("device 42"), "DEVICE42");
+});
+
+test("sorts asset UIDs in ascending numeric order", () => {
+  assert.deepEqual(["CF-AST-000010", "CF-AST-000002", "CF-AST-000001"].sort(compareAssetUids), [
+    "CF-AST-000001",
+    "CF-AST-000002",
+    "CF-AST-000010",
+  ]);
 });
 
 test("allocates the next CF-AST UIDs after existing inventory", () => {

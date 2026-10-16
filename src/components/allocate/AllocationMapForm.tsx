@@ -7,6 +7,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { RetryAcknowledgementButton } from "@/components/asset/RetryAcknowledgementButton";
 import { useProcessing } from "@/components/status/Processing";
 import { ACKNOWLEDGEMENT_EMAIL_FAILURE_AFTER_ALLOCATE } from "@/lib/constants";
+import { compareAssetUids } from "@/lib/uid";
 
 type AssetOption = {
   id: string;
@@ -73,12 +74,14 @@ export function AllocationMapForm({
 
   const availableAssets = useMemo(() => {
     const needle = assetQuery.trim().toLowerCase();
-    if (!needle) return assets;
-    return assets.filter((asset) =>
-      [asset.uid, asset.assetType.name, asset.brand, asset.model, asset.serialNumber]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(needle)),
-    );
+    const rows = needle
+      ? assets.filter((asset) =>
+          [asset.uid, asset.assetType.name, asset.brand, asset.model, asset.serialNumber]
+            .filter(Boolean)
+            .some((value) => String(value).toLowerCase().includes(needle)),
+        )
+      : assets;
+    return [...rows].sort((a, b) => compareAssetUids(a.uid, b.uid));
   }, [assets, assetQuery]);
 
   const employeeMatches = useMemo(() => {

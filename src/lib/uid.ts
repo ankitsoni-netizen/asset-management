@@ -25,6 +25,10 @@ export function parseGeneratedUidNumber(uid: string) {
   return match ? Number(match[1]) : null;
 }
 
+export function compareAssetUids(a: string, b: string) {
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+}
+
 export function nextGeneratedUids(existing: string[], count: number) {
   if (!Number.isInteger(count) || count < 1 || count > QR_LABEL_MAX_COUNT) {
     throw new Error(`Generate between 1 and ${QR_LABEL_MAX_COUNT} QR codes at a time.`);

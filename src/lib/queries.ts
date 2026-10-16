@@ -1,5 +1,6 @@
 import { ASSET_STATUS } from "./constants";
 import { isParkingType } from "./parking";
+import { compareAssetUids } from "./uid";
 import { createServerSupabaseClient } from "./supabase/server";
 import type { Database } from "@/types/database";
 import {
@@ -129,9 +130,11 @@ export async function listAssets(filters: {
     }
   }
 
-  const { data, error } = await query.order("created_at", { ascending: false }).limit(500);
+  const { data, error } = await query.order("uid", { ascending: true }).limit(500);
   throwIfError(error);
-  return (data ?? []).map((row) => mapJoinedAsset(row as never));
+  return (data ?? [])
+    .map((row) => mapJoinedAsset(row as never))
+    .sort((a, b) => compareAssetUids(a.uid, b.uid));
 }
 
 export async function listAssetUids(): Promise<string[]> {
@@ -470,12 +473,16 @@ export async function getAllocationLogs(filters: {
     }
   }
 
-  const { data, error } = await query.order("allocated_at", { ascending: false }).limit(300);
+  const { data, error } = await query.order("uid", { referencedTable: "assets", ascending: true }).limit(300);
   throwIfError(error);
 
   const rows = (data ?? []).map((row) => mapJoinedAllocation(row as never));
-  if (!filters.q?.trim()) return rows;
-  return rows.filter((row) => matchesQuery(row, filters.q!));
+  const matched = filters.q?.trim() ? rows.filter((row) => matchesQuery(row, filters.q!)) : rows;
+  return matched.sort((a, b) => {
+    const byUid = compareAssetUids(a.asset.uid, b.asset.uid);
+    if (byUid !== 0) return byUid;
+    return a.allocatedAt.getTime() - b.allocatedAt.getTime();
+  });
 }
 
 export async function getFilterOptions() {
