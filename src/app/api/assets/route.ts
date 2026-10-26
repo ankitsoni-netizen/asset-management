@@ -53,7 +53,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const formData = await request.formData();
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return NextResponse.json(
+      { error: "The photos are too large to upload. Remove a few or take smaller photos, then try again." },
+      { status: 413 },
+    );
+  }
   const parsed = fields.safeParse({
     uid: scannedAssetUid(String(formData.get("uid") ?? "")) ?? String(formData.get("uid") ?? ""),
     assetTypeId: formData.get("assetTypeId"),
@@ -99,9 +107,22 @@ export async function POST(request: Request) {
 
   const images = collectImages(formData);
   if (images.length) {
-    const savedImages = await saveAssetImages(admin.supabase, result.asset.id, images);
-    if (savedImages.length) {
-      await registerAssetImages(admin.supabase, result.asset.id, savedImages);
+    try {
+      const savedImages = await saveAssetImages(admin.supabase, result.asset.id, images);
+      if (savedImages.length) {
+        await registerAssetImages(admin.supabase, result.asset.id, savedImages);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to save photos.";
+      const tooLarge = /entity too large|payload too large|maximum allowed size|413/i.test(message);
+      return NextResponse.json(
+        {
+          error: tooLarge
+            ? "This device was saved, but the photos were too large to upload. Open it from the asset list and add smaller photos."
+            : `This device was saved, but the photos could not be uploaded. ${message}`,
+        },
+        { status: 400 },
+      );
     }
   }
 

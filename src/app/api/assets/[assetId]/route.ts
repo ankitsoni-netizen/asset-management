@@ -33,7 +33,15 @@ export async function PATCH(
     return NextResponse.json({ error: "Asset was not found." }, { status: 404 });
   }
 
-  const formData = await request.formData();
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return NextResponse.json(
+      { error: "The photos are too large to upload. Remove a few or take smaller photos, then try again." },
+      { status: 413 },
+    );
+  }
   const parsed = fields.safeParse({
     assetTypeId: formData.get("assetTypeId"),
     brand: String(formData.get("brand") ?? ""),
@@ -63,9 +71,22 @@ export async function PATCH(
 
   const images = collectImages(formData);
   if (images.length) {
-    const savedImages = await saveAssetImages(admin.supabase, result.id, images);
-    if (savedImages.length) {
-      await registerAssetImages(admin.supabase, result.id, savedImages);
+    try {
+      const savedImages = await saveAssetImages(admin.supabase, result.id, images);
+      if (savedImages.length) {
+        await registerAssetImages(admin.supabase, result.id, savedImages);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to save photos.";
+      const tooLarge = /entity too large|payload too large|maximum allowed size|413/i.test(message);
+      return NextResponse.json(
+        {
+          error: tooLarge
+            ? "The asset was saved, but the photos were too large to upload. Add smaller photos and try again."
+            : `The asset was saved, but the photos could not be uploaded. ${message}`,
+        },
+        { status: 400 },
+      );
     }
   }
 

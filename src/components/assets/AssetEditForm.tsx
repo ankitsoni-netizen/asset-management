@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Laptop, Plus } from "lucide-react";
 import { AssetImageField } from "@/components/forms/AssetImageField";
 import { useProcessing } from "@/components/status/Processing";
+import { apiErrorMessage, readApiJson } from "@/lib/api-json";
 
 type AssetType = {
   id: string;
@@ -101,8 +102,8 @@ export function AssetEditForm({
         });
 
         const response = await fetch(`/api/assets/${asset.id}`, { method: "PATCH", body: formData });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Unable to update this asset.");
+        const data = await readApiJson(response);
+        if (!response.ok) throw new Error(apiErrorMessage(data, "Unable to update this asset."));
         router.push("/assets");
         router.refresh();
       });
@@ -249,7 +250,7 @@ export function AssetEditForm({
           files={files}
           onChange={setFiles}
           className="mt-5"
-          hint="PNG, JPG, WEBP, GIF. Add more angles without replacing existing photos."
+          hint="PNG, JPG, WEBP, GIF. Large photos are resized before they are saved."
         />
       </section>
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Camera, ImagePlus, Plus, X } from "lucide-react";
+import { prepareInventoryPhoto } from "@/lib/prepare-image";
 
 const DEFAULT_ACCEPT = "image/*";
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"]);
@@ -60,6 +61,7 @@ export function AssetImageField({
   filesRef.current = files;
   const [previews, setPreviews] = useState<{ name: string; url: string }[]>([]);
   const [message, setMessage] = useState("");
+  const [preparing, setPreparing] = useState(false);
 
   useEffect(() => {
     const next = files.map((file) => ({ name: file.name, url: URL.createObjectURL(file) }));
@@ -69,25 +71,32 @@ export function AssetImageField({
     };
   }, [files]);
 
-  function addFiles(list: FileList | null) {
+  async function addFiles(list: FileList | null) {
     if (!list?.length) return;
     const selected = Array.from(list).filter((file) => file.size > 0);
-    const incoming = selected.filter(isImageFile).map((file) => {
-      sequenceRef.current += 1;
-      return new File([file], `asset-photo-${Date.now()}-${sequenceRef.current}.${extensionFor(file)}`, {
-        type: mimeFor(file),
-        lastModified: file.lastModified || Date.now(),
-      });
-    });
-    const skipped = selected.length - incoming.length;
-    if (!incoming.length) {
+    const supported = selected.filter(isImageFile);
+    const skipped = selected.length - supported.length;
+    if (!supported.length) {
       setMessage("Choose PNG, JPG, WEBP, or GIF photos.");
       return;
     }
-    onChange([...filesRef.current, ...incoming]);
-    setMessage(skipped ? `${incoming.length} added. Some files were skipped because they are not supported images.` : "");
-    if (libraryRef.current) libraryRef.current.value = "";
-    if (cameraRef.current) cameraRef.current.value = "";
+    setPreparing(true);
+    setMessage("");
+    try {
+      const incoming = await Promise.all(
+        supported.map((file) => {
+          sequenceRef.current += 1;
+          const name = `asset-photo-${Date.now()}-${sequenceRef.current}.${extensionFor(file)}`;
+          return prepareInventoryPhoto(file, name);
+        }),
+      );
+      onChange([...filesRef.current, ...incoming]);
+      setMessage(skipped ? `${incoming.length} added. Some files were skipped because they are not supported images.` : "");
+    } finally {
+      setPreparing(false);
+      if (libraryRef.current) libraryRef.current.value = "";
+      if (cameraRef.current) cameraRef.current.value = "";
+    }
   }
 
   function removeFile(index: number) {
@@ -118,19 +127,25 @@ export function AssetImageField({
       <div className="grid gap-2 sm:grid-cols-2">
         <button
           type="button"
+          disabled={preparing}
           onClick={() => cameraRef.current?.click()}
-          className="flex min-h-[96px] flex-col items-center justify-center rounded-xl border border-dashed border-cf-border bg-cf-soft px-4 py-6 text-center"
+          className="flex min-h-[96px] flex-col items-center justify-center rounded-xl border border-dashed border-cf-border bg-cf-soft px-4 py-6 text-center disabled:opacity-60"
         >
           <Camera className="h-5 w-5 text-cf-muted" />
-          <span className="mt-2 text-sm font-medium">{hasPhotos ? "Take another photo" : "Take photo"}</span>
+          <span className="mt-2 text-sm font-medium">
+            {preparing ? "Preparing photos..." : hasPhotos ? "Take another photo" : "Take photo"}
+          </span>
         </button>
         <button
           type="button"
+          disabled={preparing}
           onClick={() => libraryRef.current?.click()}
-          className="flex min-h-[96px] flex-col items-center justify-center rounded-xl border border-dashed border-cf-border bg-cf-soft px-4 py-6 text-center"
+          className="flex min-h-[96px] flex-col items-center justify-center rounded-xl border border-dashed border-cf-border bg-cf-soft px-4 py-6 text-center disabled:opacity-60"
         >
           <ImagePlus className="h-5 w-5 text-cf-muted" />
-          <span className="mt-2 text-sm font-medium">{hasPhotos ? "Add more photos" : "Upload photos"}</span>
+          <span className="mt-2 text-sm font-medium">
+            {preparing ? "Preparing photos..." : hasPhotos ? "Add more photos" : "Upload photos"}
+          </span>
         </button>
       </div>
       <p className="mt-2 text-center text-xs text-cf-muted sm:text-left">{hint}</p>

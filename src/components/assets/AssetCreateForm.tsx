@@ -6,6 +6,7 @@ import { Laptop, Plus } from "lucide-react";
 import { AssetImageField } from "@/components/forms/AssetImageField";
 import { QrScanField } from "@/components/scan/QrScanField";
 import { useProcessing } from "@/components/status/Processing";
+import { apiErrorMessage, readApiJson } from "@/lib/api-json";
 import { scannedAssetUid } from "@/lib/scan";
 
 type AssetType = {
@@ -88,8 +89,8 @@ export function AssetCreateForm({ types }: { types: AssetType[] }) {
         });
 
         const response = await fetch("/api/assets", { method: "POST", body: formData });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Unable to save this asset.");
+        const data = await readApiJson(response);
+        if (!response.ok) throw new Error(apiErrorMessage(data, "Unable to save this asset."));
         router.push("/assets");
         router.refresh();
       });
@@ -225,7 +226,7 @@ export function AssetCreateForm({ types }: { types: AssetType[] }) {
           files={files}
           onChange={setFiles}
           className="mt-5"
-          hint="PNG, JPG, WEBP, GIF. Select several at once, or keep adding more angles."
+          hint="PNG, JPG, WEBP, GIF. Large photos are resized before they are saved."
         />
       </section>
 
