@@ -44,6 +44,10 @@ function unauthenticatedResponse(
 }
 
 export async function updateSession(request: NextRequest) {
+  if (request.nextUrl.pathname === "/api/holder") {
+    return NextResponse.next({ request });
+  }
+
   const supabaseResponse = NextResponse.next({ request });
   const { url, anonKey } = readSupabaseEnv();
 
